@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Смешивание изображений</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=20261214-2">
+</head>
+<body>
+
+<main class="container page-content">
+    <section class="intro">
+        <h1>Смешивание двух картинок</h1>
+        <p>Загрузите изображения, выберите уровень смешения и получите результат с графиками распределения каналов RGB.</p>
+    </section>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert {{ category }}" role="alert">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <form class="panel form-panel" method="post" enctype="multipart/form-data">
+        <fieldset>
+            <legend>1. Исходные изображения</legend>
+            <div class="upload-grid">
+                <label class="upload-card" for="image1">
+                    <span class="upload-number">01</span>
+                    <strong>Первое изображение</strong>
+                    <span class="upload-hint">PNG, JPG, WEBP или BMP</span>
+                    <input id="image1" name="image1" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" required>
+                </label>
+                <label class="upload-card" for="image2">
+                    <span class="upload-number">02</span>
+                    <strong>Второе изображение</strong>
+                    <span class="upload-hint">Его размер будет приведён к размеру первого</span>
+                    <input id="image2" name="image2" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" required>
+                </label>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>2. Параметры смешения</legend>
+            <div class="range-heading">
+                <label for="blend">Уровень смешения</label>
+                <output id="blend-value" for="blend">{{ blend_value }}</output>
+            </div>
+            <input id="blend" name="blend" type="range" min="0" max="1" step="0.01" value="{{ blend_value }}">
+            <div class="range-labels"><span>0 — первое изображение</span><span>1 — второе изображение</span></div>
+        </fieldset>
+
+        <fieldset>
+            <legend>3. Зоны смешивания</legend>
+            <div class="quadrant-grid" role="group" aria-label="Выбор зон смешивания">
+                <label class="quadrant-option">
+                    <input class="zone-checkbox" type="checkbox" name="zones" value="4" {% if 4 in selected_zones %}checked{% endif %}>
+                    <span class="quadrant-number">4</span>
+                    <span><strong>Верхняя левая</strong><small>Левая верхняя четверть</small></span>
+                </label>
+                <label class="quadrant-option">
+                    <input class="zone-checkbox" type="checkbox" name="zones" value="1" {% if 1 in selected_zones %}checked{% endif %}>
+                    <span class="quadrant-number">1</span>
+                    <span><strong>Верхняя правая</strong><small>Правая верхняя четверть</small></span>
+                </label>
+                <label class="quadrant-option">
+                    <input class="zone-checkbox" type="checkbox" name="zones" value="3" {% if 3 in selected_zones %}checked{% endif %}>
+                    <span class="quadrant-number">3</span>
+                    <span><strong>Нижняя левая</strong><small>Левая нижняя четверть</small></span>
+                </label>
+                <label class="quadrant-option">
+                    <input class="zone-checkbox" type="checkbox" name="zones" value="2" {% if 2 in selected_zones %}checked{% endif %}>
+                    <span class="quadrant-number">2</span>
+                    <span><strong>Нижняя правая</strong><small>Правая нижняя четверть</small></span>
+                </label>
+            </div>
+            <p class="small-note">Нумерация идёт по часовой стрелке, начиная с верхнего правого угла.</p>
+        </fieldset>
+
+        <fieldset>
+            <legend>4. Проверка CAPTCHA</legend>
+            <div class="captcha-row">
+                <label for="captcha_answer">Сколько будет {{ captcha_question }}</label>
+                <input id="captcha_answer" name="captcha_answer" type="number" inputmode="numeric" placeholder="Ответ" required>
+            </div>
+            <p class="small-note">Простая проверка помогает защитить форму от автоматической отправки.</p>
+        </fieldset>
+
+        <button class="primary-button" type="submit">Смешать изображения <span aria-hidden="true">→</span></button>
+    </form>
+
+    {% if result %}
+    <section class="results" aria-live="polite">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Готово</p>
+                <h2>Результат обработки</h2>
+            </div>
+            <a class="download-button" href="{{ result.download }}">Скачать результат ↓</a>
+        </div>
+        <p class="result-meta">
+            Коэффициент смешения: <strong>{{ '%.2f'|format(result.blend) }}</strong> ·
+            Размер: <strong>{{ result.width }} × {{ result.height }}</strong> пикселей ·
+            {% if result.zone_names %}
+                Смешивались зоны: <strong>{{ result.zone_names|join(', ') }}</strong>.
+            {% else %}
+                <strong>Зоны не выбраны</strong> — результат совпадает с первым изображением.
+            {% endif %}
+        </p>
+
+        <fieldset class="result-fieldset">
+            <legend>Изображения</legend>
+            <div class="image-table-wrap">
+                <table class="image-table">
+                    <thead><tr><th>Первое изображение</th><th>Второе изображение</th><th>Результат смешения</th></tr></thead>
+                    <tbody><tr>
+                        <td><img src="{{ result.image1 }}" alt="Первое изображение"></td>
+                        <td><img src="{{ result.image2 }}" alt="Второе изображение, приведённое к размеру первого"></td>
+                        <td><img src="{{ result.mixed }}" alt="Результат смешения изображений"></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </fieldset>
+
+        <fieldset class="result-fieldset">
+            <legend>Графики распределения цветов RGB</legend>
+            <div class="histogram-grid">
+                <figure class="chart-card"><img src="{{ result.histogram1 }}" alt="RGB-гистограмма первого изображения"><figcaption>Первое изображение</figcaption></figure>
+                <figure class="chart-card"><img src="{{ result.histogram2 }}" alt="RGB-гистограмма второго изображения"><figcaption>Второе изображение</figcaption></figure>
+                <figure class="chart-card chart-card-wide"><img src="{{ result.histogram_mixed }}" alt="RGB-гистограмма результата смешения"><figcaption>Полученное изображение</figcaption></figure>
+            </div>
+            <p class="small-note">По горизонтали отложена интенсивность цветового канала от 0 до 255, по вертикали — число пикселей с такой интенсивностью. Красная, зелёная и синяя линии соответствуют каналам R, G и B.</p>
+        </fieldset>
+    </section>
+    {% endif %}
+</main>
+<script>
+    const slider = document.getElementById("blend");
+    const output = document.getElementById("blend-value");
+    slider.addEventListener("input", () => output.value = Number(slider.value).toFixed(2));
+
+    // Подсветка выбранной четверти работает и в браузерах без CSS :has().
+    document.querySelectorAll(".quadrant-option").forEach((option) => {
+        const checkbox = option.querySelector(".zone-checkbox");
+        const updateState = () => option.classList.toggle("is-checked", checkbox.checked);
+        updateState();
+        checkbox.addEventListener("change", updateState);
+    });
+</script>
+</body>
+</html>
